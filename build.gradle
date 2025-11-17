@@ -1,0 +1,109 @@
+import com.github.spotbugs.snom.SpotBugsTask
+
+plugins {
+    id "java"
+    id "io.quarkus"
+    id "com.diffplug.spotless" version "6.25.0"
+    id "checkstyle"
+    id "pmd"
+    id "com.github.spotbugs" version "6.0.26"
+}
+
+repositories {
+    mavenCentral()
+    mavenLocal()
+}
+
+spotless {
+    java {
+        googleJavaFormat("1.17.0")
+        importOrder "", "java", "javax", "jakarta", "org", "com"
+        endWithNewline()
+        toggleOffOn()
+    }
+}
+
+checkstyle {
+    toolVersion = "10.17.0"
+    config = resources.text.fromFile("config/checkstyle/checkstyle.xml")
+    ignoreFailures = false
+}
+
+pmd {
+    toolVersion = "7.8.0"
+    consoleOutput = true
+    rulesMinimumPriority = 5
+    ruleSets = []
+    ruleSetFiles = files("config/pmd/ruleset.xml")
+}
+
+spotbugs {
+    toolVersion = "4.9.0"
+    effort = "max"
+    reportLevel = "low"
+}
+
+dependencies {
+    implementation enforcedPlatform("${quarkusPlatformGroupId}:${quarkusPlatformArtifactId}:${quarkusPlatformVersion}")
+    implementation "io.quarkus:quarkus-arc"
+    implementation "io.quarkus:quarkus-rest"
+    implementation "io.quarkus:quarkus-logging-json"
+    implementation "io.quarkus:quarkus-smallrye-openapi"
+    implementation "io.quarkus:quarkus-hibernate-orm"
+    implementation "io.quarkus:quarkus-hibernate-validator"
+    implementation "io.quarkus:quarkus-hibernate-reactive-panache"
+    implementation "io.quarkus:quarkus-flyway"
+    implementation "org.flywaydb:flyway-database-postgresql"
+    implementation "io.quarkus:quarkus-rest-jsonb"
+    implementation "io.quarkus:quarkus-smallrye-jwt"
+    implementation "io.quarkus:quarkus-smallrye-jwt-build"
+    implementation "io.quarkus:quarkus-elytron-security-common"
+    implementation "io.quarkus:quarkus-quartz"
+    implementation "io.quarkus:quarkus-reactive-pg-client"
+    implementation "io.quarkus:quarkus-jdbc-postgresql"
+    compileOnly "org.jetbrains:annotations"
+    testImplementation platform("org.testcontainers:testcontainers-bom:1.20.4")
+    testCompileOnly "org.mockito:mockito-core"
+    testCompileOnly "org.jetbrains:annotations"
+    testImplementation "io.quarkus:quarkus-junit5"
+    testImplementation "io.quarkus:quarkus-junit5-mockito"
+    testImplementation "io.quarkus:quarkus-test-vertx"
+    testImplementation "io.quarkus:quarkus-test-security"
+    testImplementation "io.rest-assured:rest-assured"
+    testImplementation "org.testcontainers:testcontainers"
+    testImplementation "org.testcontainers:postgresql"
+}
+
+group = project.group
+version = project.version
+
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(21)
+    }
+}
+
+tasks.withType(SpotBugsTask).configureEach {
+    excludeFilter.set(file("src/test/resources/config/spotbugs/exclude.xml"))
+    reports {
+        xml.required.set(false)
+        html.required.set(true)
+        html.outputLocation.set(file("$buildDir/reports/spotbugs/${name}.html"))
+    }
+    ignoreFailures = false
+}
+
+tasks.check {
+    dependsOn "spotlessCheck", "checkstyleMain", "checkstyleTest", "pmdMain", "pmdTest", "spotbugsMain", "spotbugsTest"
+}
+
+tasks.withType(Test).configureEach {
+    useJUnitPlatform()
+    systemProperty "java.util.logging.manager", "org.jboss.logmanager.LogManager"
+    jvmArgs "--add-opens", "java.base/java.lang=ALL-UNNAMED"
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = "UTF-8"
+    options.compilerArgs += ["-parameters"]
+}
